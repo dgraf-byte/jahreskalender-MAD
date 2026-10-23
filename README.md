@@ -14,3 +14,5 @@ Diese Dateien ersetzen:
 
 ## Supabase
 Keine Änderung erforderlich.
+
+Änderung1
