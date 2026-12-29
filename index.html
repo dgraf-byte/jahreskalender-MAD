@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=2.2.5">
+  <link rel="stylesheet" href="styles.css?v=birthday-20261229">
 </head>
 <body>
 <header class="app-header">
@@ -67,10 +67,17 @@
   <input id="entryId" type="hidden">
   <div class="form-grid">
     <label><span>Terminart *</span><select id="entryCategory" required></select></label>
-    <label class="span-2"><span>Termin *</span><input id="entryTitle" required maxlength="180" placeholder="z. B. Montage Portal-Mix Binder"></label>
-    <label><span>Von *</span><input id="entryStart" type="date" required></label>
-    <label><span>Bis *</span><input id="entryEnd" type="date" required></label>
-    <label><span>Projektnummer</span><input id="entryProjectNumber" maxlength="50" placeholder="optional"></label>
+    <label class="span-2"><span id="entryTitleLabel">Termin *</span><input id="entryTitle" required maxlength="180" placeholder="z. B. Montage Portal-Mix Binder"></label>
+    <label data-normal-entry><span>Von *</span><input id="entryStart" type="date" required></label>
+    <label data-normal-entry><span>Bis *</span><input id="entryEnd" type="date" required></label>
+    <label data-normal-entry><span>Projektnummer</span><input id="entryProjectNumber" maxlength="50" placeholder="optional"></label>
+    <label data-birthday-entry hidden><span>Tag *</span><select id="birthdayDay" required disabled></select></label>
+    <label data-birthday-entry hidden><span>Monat *</span><select id="birthdayMonth" required disabled></select></label>
+    <label data-birthday-entry hidden><span>Geburtsjahr (optional)</span><input id="birthYear" type="number" min="1900" step="1" placeholder="Nur für Altersanzeige" disabled></label>
+    <p id="birthdayLeapHint" class="span-2 entry-hint" hidden>29. Februar: In Nichtschaltjahren am 28. Februar.</p>
+    <label class="span-2 repeat-option"><input id="entryRepeatsYearly" type="checkbox"><span>Jährlich wiederholen</span></label>
+    <p id="seriesHint" class="span-2 entry-hint" aria-live="polite"></p>
+    <p data-birthday-entry class="span-2 entry-hint" hidden>Geburtstags-Pushs sind noch nicht aktiv. Normale Termine behalten ihre bisherigen Benachrichtigungen.</p>
     <label class="span-2"><span>Info</span><textarea id="entryNotes" rows="4" maxlength="2000" placeholder="optional"></textarea></label>
   </div>
   <div class="dialog-actions"><button type="button" id="deleteEntryBtn" class="btn danger hidden">Löschen</button><span></span><button type="button" id="cancelEntryBtn" class="btn secondary">Abbrechen</button><button class="btn primary" type="submit">Speichern</button></div>
@@ -110,6 +117,7 @@
 <template id="monthTemplate"><article class="month-card"><div class="month-head"><h2></h2><span class="month-count"></span></div><div class="weekdays"><span>KW</span><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div><div class="days"></div></article></template>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=2.2.1"></script>
-<script src="app.js?v=2.2.14"></script>
+<script src="app.js?v=birthday-20261229"></script>
 </body>
 </html>
+

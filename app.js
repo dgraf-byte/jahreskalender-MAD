@@ -28,7 +28,8 @@
     'Feiertag',
     'Besprechung',
     'Wartung',
-    'Sonstiges'
+    'Sonstiges',
+    'Geburtstag'
   ];
 
   const cfg = window.APP_CONFIG || {};
@@ -129,11 +130,78 @@ if (!hasSupabaseLibrary) {
     );
   }
 
+  // One database row per series; occurrences are calculated only for display.
+  function annualDate(year, month, day) {
+    const last = new Date(year, month, 0).getDate();
+    return iso(new Date(year, month - 1, Math.min(day, last)));
+  }
+
+  function occurrence(entry, year) {
+    const start = parse(entry.start_date);
+    const birthday = entry.category === 'Geburtstag';
+    const startDate = annualDate(year, start.getMonth() + 1, start.getDate());
+    let endDate = startDate;
+    if (!birthday) {
+      const end = parse(entry.end_date);
+      const duration = Math.round((Date.UTC(end.getFullYear(), end.getMonth(), end.getDate()) -
+        Date.UTC(start.getFullYear(), start.getMonth(), start.getDate())) / 86400000);
+      const projected = parse(startDate);
+      projected.setDate(projected.getDate() + duration);
+      endDate = iso(projected);
+    }
+    const age = birthday && entry.birth_year != null ? year - Number(entry.birth_year) : null;
+    return {...entry, start_date: startDate, end_date: endDate,
+      occurrence_age: age, occurrence_year: year};
+  }
+
+  function calendarOccurrences() {
+    return state.entries.flatMap(entry => {
+      if (!entry.repeats_yearly && entry.category !== 'Geburtstag') return [entry];
+      const firstYear = entry.category === 'Geburtstag'
+        ? Number(entry.birth_year || 1) : parse(entry.start_date).getFullYear();
+      return [state.year - 1, state.year, state.year + 1]
+        .filter(year => year >= firstYear && year >= 1 && year <= 9999)
+        .map(year => occurrence(entry, year));
+    });
+  }
+
+  function displayTitle(entry) {
+    if (entry.category !== 'Geburtstag') return entry.title;
+    return `🎂 ${entry.title}${entry.occurrence_age == null ? '' : ` (${entry.occurrence_age})`}`;
+  }
+
+  function updateBirthdayDays(preferred = Number($('birthdayDay').value) || 1) {
+    const month = Number($('birthdayMonth').value) || 1;
+    const count = new Date(2000, month, 0).getDate();
+    $('birthdayDay').replaceChildren();
+    for (let day = 1; day <= count; day++) $('birthdayDay').add(new Option(day, day));
+    $('birthdayDay').value = String(Math.min(preferred, count));
+    $('birthdayLeapHint').hidden = !(month === 2 && Number($('birthdayDay').value) === 29);
+  }
+
+  function syncEntryKind() {
+    const birthday = $('entryCategory').value === 'Geburtstag';
+    document.querySelectorAll('[data-normal-entry]').forEach(el => {el.hidden = birthday;});
+    document.querySelectorAll('[data-birthday-entry]').forEach(el => {el.hidden = !birthday;});
+    $('entryStart').disabled = birthday;
+    $('entryEnd').disabled = birthday;
+    $('birthdayDay').disabled = !birthday;
+    $('birthdayMonth').disabled = !birthday;
+    $('birthYear').disabled = !birthday;
+    $('entryTitleLabel').textContent = birthday ? 'Name *' : 'Termin *';
+    $('entryTitle').placeholder = birthday ? 'Vor- und Nachname' : 'z. B. Montage Portal-Mix Binder';
+    if (birthday) $('entryRepeatsYearly').checked = true;
+    $('entryRepeatsYearly').disabled = birthday;
+    $('seriesHint').textContent = birthday || $('entryRepeatsYearly').checked
+      ? 'Änderungen und Löschen gelten für die gesamte jährliche Serie.' : '';
+    updateBirthdayDays();
+  }
+
   function filtered() {
     const query = norm($('searchInput').value);
     const category = $('categoryFilter').value;
 
-    return state.entries.filter(entry => {
+    return calendarOccurrences().filter(entry => {
       const searchableText = norm([
         entry.title,
         entry.project_number,
@@ -171,6 +239,8 @@ if (!hasSupabaseLibrary) {
       $('legend').appendChild(legendItem);
     });
 
+    MONTHS.forEach((name, i) => $('birthdayMonth').add(new Option(name, i + 1)));
+    updateBirthdayDays();
     const currentYear = new Date().getFullYear();
 
     for (
@@ -264,7 +334,9 @@ if (!hasSupabaseLibrary) {
     const category = $('categoryFilter').value;
     const box = $('searchNavigator');
 
-    state.searchHits = filtered().sort(
+    state.searchHits = filtered().filter(entry =>
+      !entry.repeats_yearly && entry.category !== 'Geburtstag' || entry.occurrence_year === state.year
+    ).sort(
       (a, b) =>
         a.start_date.localeCompare(b.start_date)
     );
@@ -529,18 +601,17 @@ if (!hasSupabaseLibrary) {
               button.className =
                 `event ${cls(entry.category)}`;
 
-              button.innerHTML = `
-                ${
-                  entry.project_number
-                    ? `<strong>${entry.project_number}</strong>`
-                    : ''
-                }
-
-                <span>${entry.title}</span>
-              `;
+              if (entry.project_number) {
+                const number = document.createElement('strong');
+                number.textContent = entry.project_number;
+                button.appendChild(number);
+              }
+              const label = document.createElement('span');
+              label.textContent = displayTitle(entry);
+              button.appendChild(label);
 
               button.title =
-                `${entry.category}: ${entry.title}` +
+                `${entry.category}: ${displayTitle(entry)}` +
                 (
                   entry.project_number
                     ? `\nProjekt: ${entry.project_number}`
@@ -625,6 +696,8 @@ if (!hasSupabaseLibrary) {
   }
 
   function openEntry(entry = null, date = null) {
+    // Never save the projected display date back over the series anchor.
+    if (entry) entry = state.entries.find(item => String(item.id) === String(entry.id)) || entry;
     $('entryForm').reset();
 
     $('entryId').value =
@@ -667,6 +740,13 @@ if (!hasSupabaseLibrary) {
       !entry
     );
 
+    const birthdayDate = parse(startDate);
+    $('birthdayMonth').value = String(birthdayDate.getMonth() + 1);
+    updateBirthdayDays(birthdayDate.getDate());
+    $('birthYear').value = entry?.birth_year ?? '';
+    $('birthYear').max = new Date().getFullYear();
+    $('entryRepeatsYearly').checked = Boolean(entry?.repeats_yearly || entry?.category === 'Geburtstag');
+    syncEntryKind();
     $('entryDialog').showModal();
   }
 
@@ -674,6 +754,25 @@ if (!hasSupabaseLibrary) {
     event.preventDefault();
 
     const id = $('entryId').value;
+    if (!live) {
+      alert('Keine Online-Verbindung. Der Termin wurde nicht gespeichert; deine Eingaben bleiben erhalten.');
+      return;
+    }
+    const birthday = $('entryCategory').value === 'Geburtstag';
+    const birthYearValue = $('birthYear').value.trim();
+    const birthYear = birthday && birthYearValue ? Number(birthYearValue) : null;
+    if (birthYear !== null && (!Number.isInteger(birthYear) || birthYear < 1900 || birthYear > new Date().getFullYear())) {
+      alert('Bitte ein gültiges Geburtsjahr eingeben oder das Feld leer lassen.');
+      return;
+    }
+    const birthdayDate = `2000-${String($('birthdayMonth').value).padStart(2, '0')}-${String($('birthdayDay').value).padStart(2, '0')}`;
+    if (birthday && birthYear !== null) {
+      const realDate = new Date(birthYear, Number($('birthdayMonth').value) - 1, Number($('birthdayDay').value));
+      if (realDate.getMonth() + 1 !== Number($('birthdayMonth').value)) {
+        alert('Dieses Geburtsdatum ist im angegebenen Geburtsjahr nicht gültig.');
+        return;
+      }
+    }
 
     const payload = {
       category:
@@ -683,16 +782,18 @@ if (!hasSupabaseLibrary) {
         $('entryTitle').value.trim(),
 
       start_date:
-        $('entryStart').value,
+        birthday ? birthdayDate : $('entryStart').value,
 
       end_date:
-        $('entryEnd').value,
+        birthday ? birthdayDate : $('entryEnd').value,
 
       project_number:
-        $('entryProjectNumber').value.trim(),
+        birthday ? '' : $('entryProjectNumber').value.trim(),
 
       notes:
-        $('entryNotes').value.trim()
+        $('entryNotes').value.trim(),
+      repeats_yearly: birthday || $('entryRepeatsYearly').checked,
+      birth_year: birthYear
     };
 
     if (payload.end_date < payload.start_date) {
@@ -756,7 +857,7 @@ if (!hasSupabaseLibrary) {
 
     if (
       !id ||
-      !confirm('Termin wirklich löschen?')
+      !confirm(state.entries.find(e => String(e.id) === String(id))?.repeats_yearly ? 'Gesamte jährliche Serie wirklich löschen?' : 'Termin wirklich löschen?')
     ) {
       return;
     }
@@ -1173,6 +1274,10 @@ $('searchInput').oninput = () => {
       }
     );
 
+    $('entryCategory').addEventListener('change', syncEntryKind);
+    $('entryRepeatsYearly').addEventListener('change', syncEntryKind);
+    $('birthdayMonth').addEventListener('change', () => updateBirthdayDays());
+    $('birthdayDay').addEventListener('change', () => updateBirthdayDays());
     $('entryForm').onsubmit = save;
 
     $('deleteEntryBtn').onclick = del;
@@ -1210,3 +1315,4 @@ $('searchInput').oninput = () => {
 
   init();
 })();
+
