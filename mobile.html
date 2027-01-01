@@ -17,12 +17,12 @@
 <div class="nav"><button id="prev" aria-label="Vorheriger Zeitraum">‹</button><div class="period" id="period" aria-live="polite"></div><button id="next" aria-label="Nächster Zeitraum">›</button></div>
 <div class="actions"><button id="today" class="today">Heute</button><button id="refresh" aria-label="Termine aktualisieren">↻ Aktualisieren</button><span id="status" class="status" role="status">Lade Termine …</span></div>
 <details class="filters"><summary id="filterSummary">Filter &amp; Suche</summary><div class="filter-fields"><label>Suche<input id="search" type="search" placeholder="Termin oder Projektnummer"></label><label>Terminart<select id="category"><option value="">Alle Kategorien</option></select></label><button id="reset">Filter zurücksetzen</button></div></details>
-<div id="notice" class="notice" hidden role="alert"></div><section id="content" aria-label="Termine"></section><p class="hint">Nur Anzeige · Abwesenheiten und Geburtstage ohne Personendetails.</p>
+<div id="notice" class="notice" hidden role="alert"></div><section id="content" aria-label="Termine"></section><p class="hint">Nur Anzeige · Krankmeldungen ohne Personendetails.</p>
 <noscript>Bitte JavaScript aktivieren, um Termine anzuzeigen.</noscript>
 </main><script src="config.js?v=2.2.1"></script><script>
 "use strict";
 const colors={Montage:"#57c928",Lieferung:"#4e8fe7",Produktion:"#6b7479",Inbetriebnahme:"#8d65d6",Abnahme:"#f39c3d",Service:"#8b5e3c",Urlaub:"#f1d54c",Krank:"#e35b5b",Feiertag:"#cfd5d8",Besprechung:"#45b7b1",Wartung:"#9aa15a",Sonstiges:"#b5b5b5",Geburtstag:"#f6b8d3"};
-const privateCategories=["Krank","Urlaub","Geburtstag"];
+const privateCategories=["Krank"];
 const $=id=>document.getElementById(id);
 const fmt=(d,options)=>new Intl.DateTimeFormat("de-AT",{timeZone:"UTC",...options}).format(d);
 const today=()=>parse(new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Vienna",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()));
